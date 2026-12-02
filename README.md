@@ -10,26 +10,31 @@ It may look plain and simple, but keep in mind, this is a first version. There w
 be many features later.
 
 > **Status: very early.** fracture is at version `0.1.0`. It opens a file, lets you
-> edit it in three modes, and saves it with a handful of `:` commands — but there is
-> no undo, no search, and no syntax highlighting. Expect things to break and the
-> keybindings to change.
+> edit it in four modes, search, undo your changes, and save with a handful
+> of `:` commands — but there is no syntax highlighting. Expect things to break and
+> the keybindings to change.
 >
 > The running log of what actually landed is in [Current Progress](#current-progress).
+
+A quick notice: The latest two features, undo/redo and search were coded with heavy assistance 
+of AI. But don't worry, I checked the code, and also fixed up some parts the AI did inefficiently. 
 
 ## Features
 
 - Open an existing file, or start a new buffer by passing a path
-- Modal editing: Normal mode for movement, Insert mode for text, and a `:`
-  command line
+- Modal editing: Normal mode for movement, Insert mode for text, `/` for search,
+  and a `:` command line
 - Insert, delete, and split/join lines
+- Undo/redo, with a whole Insert session collapsed into a single undo step
+- Case-sensitive search with `/` and `n` / `N`, wrapping at the end of the buffer
 - Vim-style cursor movement, including wrapping across line boundaries
 - Horizontal and vertical scrolling with a viewport that follows the cursor
 - Status bar showing the current mode, filename, modified flag, and cursor
   position
 - `:w`, `:q`, `:q!`, `:wq` and `:x` commands, with a safe default that refuses to
   quit while there are unsaved changes
-- Automatic terminal restore on exit (raw mode and alternate screen are always
-  cleaned up, even on panic)
+- Automatic terminal restore on exit (raw mode, alternate screen, and cursor
+  visibility are always cleaned up, even on panic)
 
 ## Requirements
 
@@ -74,6 +79,10 @@ inspected but not saved — saving prompts you to start with a filename.
 | `Home`/`End`              | Jump to start/end of line       |
 | `PageUp`/`PageDown`       | Move one screen                 |
 | `Backspace`/`Delete`      | Delete left/right, join lines   |
+| `/`                       | Start a search                  |
+| `n` / `N`                 | Repeat search forward/backward  |
+| `u`                       | Undo the last edit              |
+| `Ctrl-R` / `Ctrl-Z`       | Redo                            |
 
 ### Insert mode
 
@@ -87,6 +96,19 @@ inspected but not saved — saving prompts you to start with a filename.
 
 Movement keys (arrows, `Home`/`End`, `PageUp`/`PageDown`) work in both modes.
 
+### Search mode
+
+Press `/` in Normal mode. The message line becomes a live `/` prompt; the cursor
+hides while you type. Enter runs the search and places the cursor at the start of
+the next match (wrapping around); `Esc` cancels.
+
+| Key           | Action                          |
+| ------------- | ------------------------------- |
+| Printable chars | Build the search pattern      |
+| `Enter`       | Search forward from the cursor  |
+| `Backspace`   | Fix a typo                      |
+| `Esc`         | Cancel                          |
+
 ## Commands
 
 Press `:` in Normal mode to open the command line on the bottom row. Type a
@@ -99,11 +121,25 @@ typo.
 | `:q`      | Quit; refuses while there are unsaved changes  |
 | `:q!`     | Quit without saving                            |
 | `:wq`/`:x`| Save, then quit (stays open if the save fails) |
+| `:wqa`    | Save, then quit (alias of `:wq` for one buffer) |
 
 ## Current Progress
 
 > This is the section I'll keep rewriting as things land — the running log of small steps.
 > For the bigger picture, see [Features](#features) and [Commands](#commands).
+
+### Latest(major) 02.12.2026: undo/redo and search
+
+- **Undo/redo.** `u` undoes, `Ctrl-R` (or `Ctrl-Z`) redoes. Each Insert-mode
+  session is a single undo step, so one `u` removes everything you just typed —
+  movement inside insert mode doesn't split it. Normal-mode deletes are separate
+  steps; history is capped at 200 entries.
+- **Accurate dirty flag.** `[+]` is computed against the last saved buffer, so
+  undoing back to the saved state clears it and `:q` stops complaining.
+- **Search.** `/pattern` searches forward from the cursor, `n` / `N` repeat it
+  forward/backward, and matches wrap around the end of the buffer. The bottom
+  row becomes a `/` prompt while typing. Search doesn't touch the buffer or undo
+  history.
 
 ### Latest(major) 19.10.2026, 13:14: the `:` command line
 
@@ -152,9 +188,8 @@ extended that.
 
 Deliberately minimal for a first cut, but worth knowing:
 
-- **No undo.** There is no way to take back a change yet, which is the single biggest
-  gap.
-- **No search, no replace, no highlighting.** The buffer is plain text.
+- **No replace, no highlighting.** The buffer is plain text; search moves the cursor
+  but doesn't mark matches.
 - **No clipboard.** No cut, copy, or paste — text only moves via the keys.
 - **No vim-style movement keys.** `h`/`j`/`k`/`l`, `x`, `dd` and friends are not
   implemented; movement is arrow-key based.
